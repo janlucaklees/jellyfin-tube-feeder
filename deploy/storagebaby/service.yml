@@ -21,12 +21,18 @@ binds:
       owner: 0
     }
 config:
+  # The host's shared Ollama (StorageBaby's `ai` service). The way back is this pod's own:
+  # http://127.0.0.1:11434. It holds no memory while nobody asks it.
+  ollama_url: https://ai.home.klees.io
   model: gemma4:e2b
   # The music folder as Jellyfin sees it (its bind is /pool/shared/media -> /media); the
   # app reports every changed song there so Jellyfin picks it up within seconds.
   jellyfin_library_path: /media/Music/Children
 # A Jellyfin API key (Dashboard -> API Keys), only used to report changed songs.
 secrets: [jellyfin_api_key]
+# The key for the shared Ollama, from the host's set, so that it exists once.
+host_secrets:
+  ollama_api_key: ai-keys.tubefeeder
 # The songs live in the media tree, the app keeps no data of its own (state is the
 # MP3 tags), and the models re-download on demand.
 backup: none

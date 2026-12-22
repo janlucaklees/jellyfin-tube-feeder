@@ -88,6 +88,7 @@ wrong. `gemma4:e2b` (default): 8/8, about 4 s per song on a laptop CPU.
 | --- | --- | --- |
 | `LIBRARY_DIR` | `/music` | where songs are written |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | |
+| `OLLAMA_API_KEY` | — | sent as a bearer token, for an Ollama shared behind a key check |
 | `MODEL` | `gemma4:e2b` | any Ollama model with structured output |
 | `PORT` | `3000` | |
 | `JELLYFIN_URL` | — | e.g. `https://jellyfin.home.klees.io` |
@@ -100,7 +101,8 @@ folder watcher skips a library folder that was empty when Jellyfin started.
 
 ## Deployment
 
-`deploy/storagebaby/` is the StorageBaby contract: a pod with the app and Ollama at
-`tubefeeder.home.klees.io`, writing to `/pool/shared/media/Music/Children`. CI
+`deploy/storagebaby/` is the StorageBaby contract: a pod with the app at
+`tubefeeder.home.klees.io`, writing to `/pool/shared/media/Music/Children`. It asks the host's
+shared model at `ai.home.klees.io`; its own Ollama in the pod is the way back. CI
 (`.github/workflows/image.yml`) tests and publishes `ghcr.io/janlucaklees/jellyfin-tube-feeder`
 on every push to `main` and weekly; StorageBaby's Podman auto-update picks it up.
