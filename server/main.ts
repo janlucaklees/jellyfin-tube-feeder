@@ -4,7 +4,7 @@ import { config } from "./config";
 import { createJellyfin } from "./jellyfin";
 import { place } from "./library";
 import { writeMp3 } from "./mp3";
-import { ollamaChat } from "./ollama";
+import { ensureModel, ollamaChat } from "./ollama";
 import { createPipeline } from "./pipeline";
 import { findAudio } from "./search";
 import { createSongIndex } from "./songs";
@@ -13,8 +13,8 @@ import { askOllama, resolveTags } from "./tagger";
 import { createApp } from "./web";
 import { download, fetchInfo } from "./youtube";
 
-const ask = askOllama(config.ollamaUrl, config.model);
-const chat = ollamaChat(config.ollamaUrl, config.model);
+const ask = askOllama(config.ollamaUrl, config.model, { apiKey: config.ollamaApiKey });
+const chat = ollamaChat(config.ollamaUrl, config.model, { apiKey: config.ollamaApiKey });
 
 const songs = createSongIndex(config.libraryDir);
 await songs.load();
@@ -61,21 +61,4 @@ const app = createApp({
 Bun.serve({ port: config.port, fetch: app.fetch, idleTimeout: 0 });
 console.log(`Listening on :${config.port}, model ${config.model} at ${config.ollamaUrl}`);
 
-/** Makes sure Ollama has the model, retrying while Ollama is still starting. */
-async function ensureModel(): Promise<void> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const response = await fetch(`${config.ollamaUrl}/api/pull`, {
-        method: "POST",
-        body: JSON.stringify({ model: config.model, stream: false }),
-      });
-      if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
-      console.log(`Model ${config.model} is ready`);
-      return;
-    } catch (error) {
-      if (attempt % 10 === 1) console.error(`Model ${config.model} not ready yet (${(error as Error).message}), retrying`);
-      await Bun.sleep(10_000);
-    }
-  }
-}
-void ensureModel();
+void ensureModel(config.ollamaUrl, config.model, config.ollamaApiKey);

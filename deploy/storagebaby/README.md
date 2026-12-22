@@ -5,16 +5,19 @@ What runs: one pod, `tubefeeder`, at `tubefeeder.<host domain>` (home network on
 | Container | Image | Listens |
 | --- | --- | --- |
 | `tubefeeder-app` | `ghcr.io/janlucaklees/jellyfin-tube-feeder:latest` | 3000 — the pod's `container_port` |
-| `tubefeeder-ollama` | `docker.io/ollama/ollama:0.40.13` | 127.0.0.1:11434, pod-internal |
+| `tubefeeder-ollama` | `docker.io/ollama/ollama:0.40.13` | 127.0.0.1:11434, pod-internal, idle: only the way back |
 
 - **Secrets:** `jellyfin_api_key` — a Jellyfin API key (Dashboard → API Keys). The app
   reports every new, edited or deleted song to `https://jellyfin.<host domain>` as a path
   under `config.jellyfin_library_path`, so Jellyfin shows it within seconds. Jellyfin's own
   folder watcher skips a library folder that was empty when Jellyfin started, which is how
   the first songs went unseen. The image is public.
-- **Volumes:** `ollama` (pool) — downloaded models. On first start the app asks Ollama
-  to pull `service.config.model` (`gemma4:e2b`, ~7 GB); songs added before that finishes
-  are written with fallback tags flagged for checking.
+- **AI:** the host's shared Ollama, `https://ai.home.klees.io` (StorageBaby's `ai` service).
+  The key comes from the host's set `ai-keys` through `host_secrets`. Requests wait there
+  while another service is being answered, for up to ten minutes; after that a song gets
+  fallback tags flagged for checking. To go back to the pod's own Ollama, set
+  `config.ollama_url` to `http://127.0.0.1:11434`.
+- **Volumes:** `ollama` (pool) — the models of the pod's own Ollama.
 - **Binds:** `/pool/shared/media/Music/Children` → `/music`, read-write, `owner: 0`. The app
   runs as root inside the container, which is `svc-tubefeeder` on the host; the role hands
   the folder to it once. Jellyfin reads it through the media tree's other-read bits, like
@@ -22,4 +25,5 @@ What runs: one pod, `tubefeeder`, at `tubefeeder.<host domain>` (home network on
 - **Backup:** none. The songs are in the media tree, and the app's state is the MP3 tags.
 - **Updates:** both containers `AutoUpdate=registry`; CI rebuilds the app image weekly so
   yt-dlp keeps up with YouTube.
-- **Memory:** Ollama holds ~6 GB while tagging and frees it 5 minutes after the last song.
+- **Memory:** the model is held by the `ai` service. The pod's own Ollama uses next to
+  nothing while nobody asks it.

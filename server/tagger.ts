@@ -2,7 +2,7 @@
  * Turns video info into song tags: the AI proposes, code-side rules make sure
  * nothing empty or placeholder-like ever reaches the library.
  */
-import { ollamaChat } from "./ollama";
+import { ollamaChat, type OllamaOptions } from "./ollama";
 import type { TagName, Tags } from "./song";
 import type { VideoInfo } from "./youtube";
 
@@ -34,8 +34,8 @@ const SCHEMA = {
 };
 
 /** The default `Ask`: one schema-constrained call to an Ollama model. */
-export function askOllama(ollamaUrl: string, model: string, timeoutMs?: number): Ask {
-  const chat = ollamaChat(ollamaUrl, model, timeoutMs);
+export function askOllama(ollamaUrl: string, model: string, options?: OllamaOptions): Ask {
+  const chat = ollamaChat(ollamaUrl, model, options);
   return async (info, hint) => {
     const video = {
       title: info.title,
