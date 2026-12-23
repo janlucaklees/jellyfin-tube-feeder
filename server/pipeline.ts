@@ -10,6 +10,7 @@ import { join } from "node:path";
 import type { PathTags } from "./library";
 import type { SongRecord } from "./mp3";
 import type { Resolved } from "./tagger";
+import { audioKey } from "./duplicates";
 import { parseLinks, type Source } from "./links";
 import type { Wanted } from "./match";
 import type { SpotifyTrack } from "./spotify";
@@ -29,6 +30,15 @@ export interface Job {
   error?: string;
   /** Where the finished song landed. */
   songFile?: string;
+  /** For a duplicate: the id of the song in the library it already is. */
+  duplicateOf?: string;
+}
+
+export interface Enqueued {
+  /** The jobs created or re-queued. */
+  jobs: Job[];
+  /** Ids of the songs in the library that pasted links already are; those got no job. */
+  existing: string[];
 }
 
 export type PipelineEvent = { type: "job"; job: Job } | { type: "job-removed"; id: string } | { type: "song"; file: string };
@@ -44,13 +54,22 @@ export interface PipelineDeps {
   downloadCover(url: string | undefined, dir: string): Promise<string | null>;
   writeMp3(audio: string, cover: string | null, record: SongRecord, target: string): Promise<void>;
   place(libraryDir: string, file: string, tags: PathTags): Promise<string>;
-  /** Whether the library already holds this video. */
-  hasVideo(videoId: string): boolean;
+  /**
+   * The id of the song in the library that this video or Spotify track already is
+   * (its own id, or the recording a Spotify song was downloaded from), if any.
+   */
+  findSong(id: string): string | undefined;
   now?(): string;
 }
 
 const ACTIVE: JobState[] = ["queued", "fetching", "tagging", "matching", "downloading", "writing"];
-const FINISHED: JobState[] = ["done", "duplicate"];
+
+/** Thrown when a job turns out to be a song the library already has. */
+class Duplicate extends Error {
+  constructor(readonly songId: string) {
+    super("already in the library");
+  }
+}
 
 export function createPipeline(deps: PipelineDeps) {
   const jobs: Job[] = [];
@@ -74,15 +93,17 @@ export function createPipeline(deps: PipelineDeps) {
   async function run(job: Job): Promise<void> {
     let work: string | undefined;
     try {
-      if (deps.hasVideo(job.videoId)) return update(job, { state: "duplicate" });
+      const existing = deps.findSong(job.videoId);
+      if (existing) return update(job, { state: "duplicate", duplicateOf: existing });
       work = await mkdtemp(join(tmpdir(), "tubefeeder-"));
       update(job, { state: "fetching", error: undefined });
-      const { tags, fallbacks, media } = job.source === "spotify" ? await fromSpotify(job, work) : await fromYoutube(job, work);
+      const { tags, fallbacks, media, audioUrl } = job.source === "spotify" ? await fromSpotify(job, work) : await fromYoutube(job, work);
       update(job, { state: "writing" });
       const record: SongRecord = {
         ...tags,
         videoId: job.videoId,
         sourceUrl: job.url,
+        ...(audioUrl ? { audioUrl } : {}),
         added: deps.now?.() ?? new Date().toISOString(),
         fallbacks,
       };
@@ -92,6 +113,7 @@ export function createPipeline(deps: PipelineDeps) {
       emit({ type: "song", file });
       update(job, { state: "done", songFile: file });
     } catch (error) {
+      if (error instanceof Duplicate) return update(job, { state: "duplicate", duplicateOf: error.songId });
       const err = error as { stderr?: Buffer; message: string };
       update(job, { state: "failed", error: err.stderr?.toString().trim() || err.message });
     } finally {
@@ -99,7 +121,7 @@ export function createPipeline(deps: PipelineDeps) {
     }
   }
 
-  type Prepared = Resolved & { media: { audio: string; cover: string | null } };
+  type Prepared = Resolved & { media: { audio: string; cover: string | null }; audioUrl?: string };
 
   async function fromYoutube(job: Job, work: string): Promise<Prepared> {
     const info = await deps.fetchInfo(job.url);
@@ -114,15 +136,20 @@ export function createPipeline(deps: PipelineDeps) {
     const track = await deps.fetchTrack(job.videoId);
     update(job, { state: "matching", title: `${track.artist} – ${track.title}` });
     const audioUrl = await deps.findAudio(track);
+    // Another link may have brought the same recording in already.
+    const existing = deps.findSong(audioKey(audioUrl));
+    if (existing) throw new Duplicate(existing);
     update(job, { state: "downloading" });
     const { audio } = await deps.download(audioUrl, work, { thumbnail: false });
     const cover = await deps.downloadCover(track.coverUrl, work);
     const { artist, title, album, year } = track;
-    return { tags: { artist, title, album, ...(year ? { year } : {}) }, fallbacks: [], media: { audio, cover } };
+    return { tags: { artist, title, album, ...(year ? { year } : {}) }, fallbacks: [], media: { audio, cover }, audioUrl };
   }
 
   function kick(): void {
-    if (running) return;
+    // With nothing queued the loop below would finish before `running` is even set,
+    // leaving a promise there that nothing clears.
+    if (running || !next()) return;
     running = (async () => {
       try {
         for (let job = next(); job; job = next()) await run(job);
@@ -135,21 +162,29 @@ export function createPipeline(deps: PipelineDeps) {
   const next = () => jobs.find((job) => job.state === "queued");
 
   return {
-    /** Queues every new video linked in `text` and returns the jobs it created or re-queued. */
-    enqueue(text: string): Job[] {
+    /**
+     * Queues every new video linked in `text`. A link to a song the library already has
+     * gets no job: its song is named in `existing` instead.
+     */
+    enqueue(text: string): Enqueued {
       const queued: Job[] = [];
+      const known: string[] = [];
       for (const { videoId, url, source } of parseLinks(text)) {
+        const song = deps.findSong(videoId);
+        if (song) {
+          if (!known.includes(song)) known.push(song);
+          continue;
+        }
         const existing = jobs.find((job) => job.videoId === videoId);
-        // A finished job is run again only once its song has left the library (deleted).
-        const rerun = existing && (existing.state === "failed" || (FINISHED.includes(existing.state) && !deps.hasVideo(videoId)));
-        if (existing && !rerun) continue;
+        // A job still at work is left alone; a finished one runs again (its song was deleted).
+        if (existing && ACTIVE.includes(existing.state)) continue;
         const job = existing ?? { id: crypto.randomUUID(), url, videoId, source, state: "queued" as JobState };
         if (!existing) jobs.push(job);
-        update(job, { state: "queued", error: undefined });
+        update(job, { state: "queued", error: undefined, duplicateOf: undefined });
         queued.push(job);
       }
       kick();
-      return queued;
+      return { jobs: queued, existing: known };
     },
 
     retry(id: string): void {

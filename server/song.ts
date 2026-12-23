@@ -13,6 +13,8 @@ export interface Song extends Tags {
   file: string;
   videoId: string;
   sourceUrl: string;
+  /** Where the audio came from when that is not `sourceUrl`: a Spotify song's YouTube or SoundCloud match. */
+  audioUrl?: string;
   /** ISO timestamp of when the song was added; the list is sorted by it. */
   added: string;
   /** Tags the AI could not work out and that were filled from raw video data. */

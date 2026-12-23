@@ -10,14 +10,15 @@ import type { VideoInfo } from "./youtube";
 
 let libraryDir: string;
 let written: SongRecord[];
-let known: Set<string>;
+/** Ids the library already answers to, and the song each belongs to. */
+let known: Map<string, string>;
 let downloadedCovers: (string | undefined)[];
 let writtenCovers: (string | null)[];
 
 beforeEach(async () => {
   libraryDir = await mkdtemp(join(tmpdir(), "pipeline-test-"));
   written = [];
-  known = new Set();
+  known = new Map();
   downloadedCovers = [];
   writtenCovers = [];
 });
@@ -47,7 +48,7 @@ function deps(overrides: Partial<PipelineDeps> = {}): PipelineDeps {
       await writeFile(target, await Bun.file(audio).text());
     },
     place,
-    hasVideo: (id) => known.has(id),
+    findSong: (id) => known.get(id),
     now: () => "2026-11-20T10:00:00.000Z",
     ...overrides,
   };
@@ -81,23 +82,38 @@ test("runs jobs one after another through every stage into the library", async (
 
 test("the same video twice in one paste becomes one job", () => {
   const pipeline = createPipeline(deps());
-  const jobs = pipeline.enqueue(`${link("aaaaaaaaaaa")} https://www.youtube.com/watch?v=aaaaaaaaaaa`);
+  const { jobs } = pipeline.enqueue(`${link("aaaaaaaaaaa")} https://www.youtube.com/watch?v=aaaaaaaaaaa`);
   expect(jobs).toHaveLength(1);
 });
 
-test("a video already in the library is not downloaded again", async () => {
-  known.add("aaaaaaaaaaa");
+test("a video already in the library gets no job at all, only the song it is", async () => {
+  known.set("aaaaaaaaaaa", "aaaaaaaaaaa");
   const pipeline = createPipeline(deps());
-  const [job] = pipeline.enqueue(link("aaaaaaaaaaa"));
+  expect(pipeline.enqueue(link("aaaaaaaaaaa"))).toEqual({ jobs: [], existing: ["aaaaaaaaaaa"] });
   await pipeline.idle();
-  expect(pipeline.jobs().find((j) => j.id === job!.id)?.state).toBe("duplicate");
+  expect(pipeline.jobs()).toHaveLength(0);
   expect(written).toHaveLength(0);
+});
+
+test("a video that is the audio of a Spotify song in the library is that song", () => {
+  known.set("matchedaaaa", "0kosUz0jePvjiz4ctmR6wL");
+  const pipeline = createPipeline(deps());
+  expect(pipeline.enqueue(link("matchedaaaa"))).toEqual({ jobs: [], existing: ["0kosUz0jePvjiz4ctmR6wL"] });
+});
+
+test("a song that reached the library while it waited in the queue stops as a duplicate of it", async () => {
+  const pipeline = createPipeline(deps());
+  pipeline.enqueue(`${link("aaaaaaaaaaa")} ${link("bbbbbbbbbbb")}`);
+  known.set("bbbbbbbbbbb", "bbbbbbbbbbb");
+  await pipeline.idle();
+  expect(pipeline.jobs()[1]).toMatchObject({ state: "duplicate", duplicateOf: "bbbbbbbbbbb" });
+  expect(written.map((r) => r.videoId)).toEqual(["aaaaaaaaaaa"]);
 });
 
 test("a video that is already queued is not queued again", () => {
   const pipeline = createPipeline(deps());
   pipeline.enqueue(link("aaaaaaaaaaa"));
-  expect(pipeline.enqueue(link("aaaaaaaaaaa"))).toHaveLength(0);
+  expect(pipeline.enqueue(link("aaaaaaaaaaa")).jobs).toHaveLength(0);
 });
 
 test("a failing job reports its error and the next one still runs", async () => {
@@ -128,7 +144,7 @@ test("retry re-runs a failed job, dismiss removes a finished one", async () => {
       },
     }),
   );
-  const [job] = pipeline.enqueue(link("aaaaaaaaaaa"));
+  const [job] = pipeline.enqueue(link("aaaaaaaaaaa")).jobs;
   await pipeline.idle();
   expect(pipeline.jobs()[0]?.state).toBe("failed");
 
@@ -174,11 +190,13 @@ test("a listener that throws does not stall the queue", async () => {
 
 test("an error outside a job's own steps does not stall the queue", async () => {
   let explode = true;
+  let lookups = 0;
   const pipeline = createPipeline(
     deps({
-      hasVideo: () => {
-        if (explode) throw new Error("index broken");
-        return false;
+      // Breaks only once the job runs: the check when the link is pasted still works.
+      findSong: () => {
+        if (explode && ++lookups > 1) throw new Error("index broken");
+        return undefined;
       },
     }),
   );
@@ -195,7 +213,7 @@ test("a song deleted from the library can be added again", async () => {
   const pipeline = createPipeline(deps());
   pipeline.enqueue(link("aaaaaaaaaaa"));
   await pipeline.idle();
-  expect(pipeline.enqueue(link("aaaaaaaaaaa"))).toHaveLength(1);
+  expect(pipeline.enqueue(link("aaaaaaaaaaa")).jobs).toHaveLength(1);
   await pipeline.idle();
   expect(pipeline.jobs()).toHaveLength(1);
   expect(written).toHaveLength(2);
@@ -239,6 +257,7 @@ test("a Spotify song is tagged from Spotify, its exact match downloaded without 
     year: 2026,
     videoId: "0kosUz0jePvjiz4ctmR6wL",
     sourceUrl: spotify("0kosUz0jePvjiz4ctmR6wL"),
+    audioUrl: "https://music.youtube.com/watch?v=matchedaaaa",
     fallbacks: [],
   });
   expect(existsSync(join(libraryDir, "Shakira, Burna Boy", "Las Mujeres", "Shakira, Burna Boy - Dai Dai.mp3"))).toBe(true);
@@ -256,4 +275,28 @@ test("a Spotify song without an exact match fails with what was found", async ()
   await pipeline.idle();
   expect(pipeline.jobs()[0]).toMatchObject({ state: "failed", error: expect.stringContaining("Keine exakt passende") });
   expect(written).toHaveLength(0);
+});
+
+test("a Spotify song whose recording is already in the library is not downloaded", async () => {
+  known.set("matchedaaaa", "matchedaaaa");
+  const downloads: string[] = [];
+  const pipeline = createPipeline(
+    deps({
+      download: async (url) => {
+        downloads.push(url);
+        throw new Error("must not download");
+      },
+    }),
+  );
+  expect(pipeline.enqueue(spotify("0kosUz0jePvjiz4ctmR6wL")).jobs).toHaveLength(1);
+  await pipeline.idle();
+  expect(pipeline.jobs()[0]).toMatchObject({ state: "duplicate", duplicateOf: "matchedaaaa" });
+  expect(downloads).toEqual([]);
+  expect(written).toHaveLength(0);
+});
+
+test("a Spotify song already in the library by its track id gets no job", () => {
+  known.set("0kosUz0jePvjiz4ctmR6wL", "0kosUz0jePvjiz4ctmR6wL");
+  const pipeline = createPipeline(deps());
+  expect(pipeline.enqueue(spotify("0kosUz0jePvjiz4ctmR6wL"))).toEqual({ jobs: [], existing: ["0kosUz0jePvjiz4ctmR6wL"] });
 });

@@ -115,3 +115,20 @@ pre.error { white-space: pre-wrap; font-size: 0.85rem; margin: 8px 0 0; max-heig
   .song form { grid-template-columns: minmax(0, 1fr); }
   .meta span[title] { text-align: left; }
 }
+
+/* Duplicates: the note under the input, the warning on a song card, the card jumped to. */
+button.link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.notice {
+  display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center;
+  margin-top: 8px; padding: 8px 12px; border-radius: 8px;
+  background: var(--check); border: 1px solid var(--check-line);
+}
+.notice button.quiet { margin-left: auto; padding: 2px 10px; }
+.song .duplicate-warning {
+  grid-column: 1 / -1;
+  display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline;
+  padding: 8px 10px; border-radius: 8px; font-size: 0.9rem;
+  background: var(--check); border: 1px solid var(--check-line);
+}
+@keyframes flash { from { box-shadow: 0 0 0 4px var(--accent); } to { box-shadow: 0 0 0 4px transparent; } }
+.song.flash { animation: flash 1.6s ease-out; }

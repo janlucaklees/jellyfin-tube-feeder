@@ -1,8 +1,10 @@
-import { createSignal, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { isSpotify } from "../server/links";
 import { api, type Song, type TagName } from "./api";
+import { jumpToSong, songAnchor } from "./jump";
 
-export function SongCard(props: { song: Song }) {
+/** `similar`: other songs with the same artist and title, shown as a duplicate warning. */
+export function SongCard(props: { song: Song; similar: Song[] }) {
   // Drafts follow the song whenever the server sends a new version of it.
   const [artist, setArtist] = createSignal(() => props.song.artist);
   const [title, setTitle] = createSignal(() => props.song.title);
@@ -61,9 +63,22 @@ export function SongCard(props: { song: Song }) {
   };
 
   return (
-    <article class="song">
+    <article class="song" id={songAnchor(props.song.videoId)}>
       <img src={api.coverUrl(props.song)} alt="" loading="lazy" />
       <form onSubmit={save}>
+        <Show when={props.similar.length > 0}>
+          <div class="duplicate-warning">
+            <strong>Sieht aus wie ein Duplikat.</strong>
+            <span>Gleicher Interpret und Titel wie:</span>
+            <For each={props.similar} keyed={(s) => s.videoId}>
+              {(other) => (
+                <button type="button" class="link" onClick={() => jumpToSong(other().videoId)}>
+                  {other().artist} – {other().title} ({new Date(other().added).toLocaleDateString("de-DE")})
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
         <label class={{ check: check("artist") }}>
           Interpret
           <input value={artist()} onInput={(e) => setArtist(e.currentTarget.value)} />

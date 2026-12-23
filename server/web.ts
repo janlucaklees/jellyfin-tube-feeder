@@ -3,6 +3,7 @@
  * built UI. Holds no logic of its own beyond validating input.
  */
 import { join, normalize } from "node:path";
+import { similarSongs } from "./duplicates";
 import { isSpotify } from "./links";
 import { readCover } from "./mp3";
 import type { Pipeline, PipelineEvent } from "./pipeline";
@@ -77,7 +78,11 @@ export function createApp(deps: AppDeps) {
 
     try {
       if (pathname === "/health") return new Response("ok");
-      if (pathname === "/api/songs" && method === "GET") return json(songs.list());
+      if (pathname === "/api/songs" && method === "GET") {
+        const list = songs.list();
+        const similar = similarSongs(list);
+        return json(list.map((song) => ({ ...song, similar: similar.get(song.videoId) ?? [] })));
+      }
       if (pathname === "/api/events" && method === "GET") return events();
       if (pathname === "/api/jobs" && method === "GET") return json(pipeline.jobs());
       if (pathname === "/api/jobs" && method === "POST") {

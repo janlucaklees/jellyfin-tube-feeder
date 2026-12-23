@@ -61,6 +61,16 @@ test("retag changes tags in place and keeps the cover", async () => {
   expect(await readCover(target)).not.toBeNull();
 });
 
+test("a Spotify song keeps the recording it was downloaded from, also through a retag", async () => {
+  const target = join(dir, "audio-url.mp3");
+  const spotify = { ...record, audioUrl: "https://music.youtube.com/watch?v=matchedaaaa" };
+  await writeMp3(audio, null, spotify, target);
+  expect((await readSong(target))?.audioUrl).toBe("https://music.youtube.com/watch?v=matchedaaaa");
+
+  await retag(target, { ...spotify, artist: "Ida" });
+  expect((await readSong(target))?.audioUrl).toBe("https://music.youtube.com/watch?v=matchedaaaa");
+});
+
 test("a song without a year has no year", async () => {
   const target = join(dir, "noyear.mp3");
   await writeMp3(audio, null, { ...record, year: undefined }, target);
