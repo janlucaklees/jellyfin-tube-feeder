@@ -29,6 +29,7 @@ server/
   spotify.ts    a Spotify song's details from its public page, the AI as fallback
   search.ts     yt-dlp: YouTube Music / SoundCloud search for a Spotify song's audio
   match.ts      when a found recording is exactly the Spotify song
+  duplicates.ts when two songs are the same: same recording, or same artist and title
   tagger.ts     Ollama prompt + the code-side rules that keep junk out of the tags
   ollama.ts     one schema-constrained Ollama call
   mp3.ts        ffmpeg/ffprobe: write and read tags, cover, the app's own TXXX fields
@@ -41,17 +42,22 @@ deploy/storagebaby/   the StorageBaby service contract
 ```
 
 **There is no database.** Each MP3 is its own record: besides the usual tags it carries
-`TUBEFEEDER_VIDEO_ID` (for a Spotify song: its track id), `TUBEFEEDER_SOURCE_URL`, `TUBEFEEDER_ADDED` and
-`TUBEFEEDER_FALLBACKS` as ID3 TXXX frames. The song list is a scan of the library folder,
+`TUBEFEEDER_VIDEO_ID` (for a Spotify song: its track id), `TUBEFEEDER_SOURCE_URL`, `TUBEFEEDER_ADDED`,
+`TUBEFEEDER_FALLBACKS` and, for a Spotify song, `TUBEFEEDER_AUDIO_URL` (the recording it was
+downloaded from) as ID3 TXXX frames. The song list is a scan of the library folder,
 so copying the folder restores everything. Jobs in progress live in memory and are gone
-after a restart. Only MP3s carrying `TUBEFEEDER_VIDEO_ID` are listed or touched. A pasted
-song already in the library (same video or Spotify track) is not downloaded again.
+after a restart. Only MP3s carrying `TUBEFEEDER_VIDEO_ID` are listed or touched.
+
+**Duplicates** (`server/duplicates.ts`): a pasted song already in the library (same video,
+same Spotify track, or a video that a Spotify song was downloaded from) gets no job; the page
+says so and jumps to the song. A Spotify song whose found recording is already there stops
+before downloading. Songs with the same artist and title (case, punctuation and "feat." parts
+ignored) are both kept, but their cards warn and link to each other.
 
 **Tag rules** (`server/tagger.ts`): the AI proposes; empty or placeholder answers
 ("Unknown", "N/A") fall back to YouTube's own music fields, then the channel name and raw
 video title, and are flagged on the card for checking. The album is the song title unless
-the video names a real album or a hint says otherwise. A video already in the library is
-not downloaded again.
+the video names a real album or a hint says otherwise.
 
 ## Local development
 

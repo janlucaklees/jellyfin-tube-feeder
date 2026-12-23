@@ -5,12 +5,16 @@ export interface Song {
   file: string;
   videoId: string;
   sourceUrl: string;
+  /** A Spotify song's YouTube or SoundCloud recording. */
+  audioUrl?: string;
   added: string;
   artist: string;
   title: string;
   album: string;
   year?: number;
   fallbacks: TagName[];
+  /** Other songs with the same artist and title: probably the same song uploaded twice. */
+  similar: string[];
 }
 
 export type JobState = "queued" | "fetching" | "tagging" | "matching" | "downloading" | "writing" | "done" | "duplicate" | "failed";
@@ -23,6 +27,14 @@ export interface Job {
   state: JobState;
   title?: string;
   error?: string;
+  /** For a duplicate: the id of the song in the library it already is. */
+  duplicateOf?: string;
+}
+
+export interface Enqueued {
+  jobs: Job[];
+  /** Songs in the library that pasted links already are; those got no job. */
+  existing: string[];
 }
 
 export type ServerEvent =
@@ -53,7 +65,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const api = {
   songs: () => call<Song[]>("GET", "/api/songs"),
-  addLinks: (links: string) => call<Job[]>("POST", "/api/jobs", { links }),
+  addLinks: (links: string) => call<Enqueued>("POST", "/api/jobs", { links }),
   retry: (id: string) => call<void>("POST", `/api/jobs/${id}/retry`),
   dismiss: (id: string) => call<void>("DELETE", `/api/jobs/${id}`),
   save: (videoId: string, tags: TagsInput) => call<Song>("PUT", `/api/songs/${videoId}`, tags),

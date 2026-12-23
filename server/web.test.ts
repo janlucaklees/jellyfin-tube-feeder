@@ -14,13 +14,13 @@ let songs: SongIndex;
 let app: ReturnType<typeof createApp>;
 let asked: { videoId: string; hint: string }[];
 
-async function addSong(videoId: string, artist: string, title: string, added: string, sourceUrl = `https://youtu.be/${videoId}`) {
+async function addSong(videoId: string, artist: string, title: string, added: string, sourceUrl = `https://youtu.be/${videoId}`, audioUrl?: string) {
   const dir = join(libraryDir, artist, title);
   await mkdir(dir, { recursive: true });
   const raw = join(libraryDir, `${videoId}.raw.mp3`);
   await $`ffmpeg -loglevel error -f lavfi -i anullsrc=r=44100:cl=mono -t 1 -q:a 9 ${raw}`.quiet();
   const file = join(dir, `${artist} - ${title}.mp3`);
-  await writeMp3(raw, null, { artist, title, album: title, videoId, sourceUrl, added, fallbacks: ["artist"] }, file);
+  await writeMp3(raw, null, { artist, title, album: title, videoId, sourceUrl, ...(audioUrl ? { audioUrl } : {}), added, fallbacks: ["artist"] }, file);
   await rm(raw);
   return file;
 }
@@ -52,7 +52,7 @@ beforeEach(async () => {
     downloadCover: async () => null,
     writeMp3: async () => {},
     place: async () => "",
-    hasVideo: songs.has,
+    findSong: songs.find,
   });
   app = createApp({
     songs,
@@ -137,7 +137,29 @@ test("asking the AI again passes the hint on", async () => {
 test("posting links queues jobs", async () => {
   const response = await call("POST", "/api/jobs", { links: "https://youtu.be/ccccccccccc" });
   expect(response.status).toBe(202);
-  expect((await response.json()).map((j: { videoId: string }) => j.videoId)).toEqual(["ccccccccccc"]);
+  expect((await response.json()).jobs.map((j: { videoId: string }) => j.videoId)).toEqual(["ccccccccccc"]);
+});
+
+test("posting a link to a song in the library names that song and queues nothing", async () => {
+  const response = await call("POST", "/api/jobs", { links: "https://youtu.be/aaaaaaaaaaa" });
+  expect(await response.json()).toEqual({ jobs: [], existing: ["aaaaaaaaaaa"] });
+});
+
+test("a Spotify song is also found by the YouTube video it was downloaded from", async () => {
+  const id = "0kosUz0jePvjiz4ctmR6wL";
+  await addSong(id, "Shakira", "Dai Dai", "2026-11-24T10:00:00.000Z", `https://open.spotify.com/track/${id}`, "https://music.youtube.com/watch?v=matchedaaaa");
+  await songs.load();
+  expect(songs.find("matchedaaaa")).toBe(id);
+  expect(songs.find(id)).toBe(id);
+  expect(songs.find("zzzzzzzzzzz")).toBeUndefined();
+});
+
+test("songs with the same artist and title point at each other in the list", async () => {
+  await addSong("ccccccccccc", "IDA", "hallo du", "2026-11-21T10:00:00.000Z");
+  await songs.load();
+  const list = (await (await call("GET", "/api/songs")).json()) as { videoId: string; similar: string[] }[];
+  const similar = Object.fromEntries(list.map((s) => [s.videoId, s.similar]));
+  expect(similar).toEqual({ aaaaaaaaaaa: ["ccccccccccc"], bbbbbbbbbbb: [], ccccccccccc: ["aaaaaaaaaaa"] });
 });
 
 test("health answers ok", async () => {

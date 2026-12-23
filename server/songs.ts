@@ -2,6 +2,7 @@
  * The songs the app made, indexed in memory by video id. Built from a scan of
  * the library at start; every change goes to the MP3 first, then the index.
  */
+import { audioKey } from "./duplicates";
 import type { FileChange } from "./jellyfin";
 import * as library from "./library";
 import * as mp3 from "./mp3";
@@ -39,6 +40,16 @@ export function createSongIndex(libraryDir: string) {
     list: (): Song[] => [...byId.values()].sort((a, b) => b.added.localeCompare(a.added)),
     get: (videoId: string): Song | undefined => byId.get(videoId),
     has: (videoId: string): boolean => byId.has(videoId),
+
+    /**
+     * The song a pasted id already is: the song with that id, or the Spotify song whose
+     * audio was downloaded from that YouTube video.
+     */
+    find(id: string): string | undefined {
+      if (byId.has(id)) return id;
+      for (const song of byId.values()) if (song.audioUrl && audioKey(song.audioUrl) === id) return song.videoId;
+      return undefined;
+    },
 
     /** Rewrites the song's tags and moves it to where they say it belongs. */
     async update(videoId: string, tags: Tags, fallbacks: TagName[] = []): Promise<Song | undefined> {

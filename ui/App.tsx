@@ -2,6 +2,7 @@ import { createSignal, createStore, For, onSettled, reconcile, Show } from "soli
 import { parseLinks } from "../server/links";
 import { api, type Job, type ServerEvent, type Song } from "./api";
 import { JobCard } from "./JobCard";
+import { jumpToSong } from "./jump";
 import { SongCard } from "./SongCard";
 
 export function App() {
@@ -11,6 +12,10 @@ export function App() {
   const [jobs, setJobs] = createStore<{ list: Job[] }>({ list: [] });
   const [links, setLinks] = createSignal("");
   const [error, setError] = createSignal("");
+  // "You already have this song", with the song to jump to.
+  const [known, setKnown] = createSignal<string[]>([]);
+  const song = (videoId: string) => songs.list.find((s) => s.videoId === videoId);
+  const name = (s: Song) => `${s.artist} – ${s.title}`;
 
   const loadSongs = () =>
     api.songs().then(
@@ -55,10 +60,12 @@ export function App() {
     }
     sending = true;
     setError("");
+    setKnown([]);
     try {
-      const queued = await api.addLinks(text);
+      const { jobs: queued, existing } = await api.addLinks(text);
       setLinks("");
-      if (queued.length === 0) setError("Schon in der Bibliothek oder in Arbeit.");
+      setKnown(existing);
+      if (queued.length === 0 && existing.length === 0) setError("Ist schon in Arbeit.");
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -101,6 +108,21 @@ export function App() {
           </button>
         </div>
         <Show when={error()}>{(message) => <p class="error">{message()}</p>}</Show>
+        <Show when={known().length > 0}>
+          <div class="notice">
+            <span>{known().length === 1 ? "Dieses Lied hast du schon:" : "Diese Lieder hast du schon:"}</span>
+            <For each={known()} keyed={(id) => id}>
+              {(id) => (
+                <button type="button" class="link" onClick={() => jumpToSong(id())}>
+                  {song(id()) ? name(song(id())!) : "Zum Lied"}
+                </button>
+              )}
+            </For>
+            <button type="button" class="quiet" onClick={() => setKnown([])}>
+              OK
+            </button>
+          </div>
+        </Show>
       </form>
 
       <Show when={visibleJobs().length > 0}>
@@ -114,7 +136,14 @@ export function App() {
       <section class="songs">
         <h2>Lieder ({songs.list.length})</h2>
         <For each={songs.list} keyed={(s) => s.videoId} fallback={<p class="empty">Noch keine Lieder.</p>}>
-          {(song) => <SongCard song={song()} />}
+          {(s) => (
+            <SongCard
+              song={s()}
+              similar={s()
+                .similar.map(song)
+                .filter((other): other is Song => other !== undefined)}
+            />
+          )}
         </For>
       </section>
     </main>

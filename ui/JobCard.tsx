@@ -1,5 +1,6 @@
 import { Show } from "solid-js";
 import { api, type Job, type JobState } from "./api";
+import { jumpToSong } from "./jump";
 
 const LABEL: Record<JobState, string> = {
   queued: "Wartet",
@@ -9,7 +10,7 @@ const LABEL: Record<JobState, string> = {
   downloading: "Lade herunter",
   writing: "Schreibe MP3",
   done: "Fertig",
-  duplicate: "Schon in der Bibliothek",
+  duplicate: "Hast du schon",
   failed: "Fehlgeschlagen",
 };
 
@@ -44,6 +45,9 @@ export function JobCard(props: { job: Job }) {
         <div class="row">
           <Show when={props.job.state === "failed"}>
             <button onClick={() => api.retry(props.job.id)}>Nochmal versuchen</button>
+          </Show>
+          <Show when={props.job.duplicateOf}>
+            {(songId) => <button onClick={() => jumpToSong(songId())}>Zum Lied</button>}
           </Show>
           <button class="quiet" onClick={() => api.dismiss(props.job.id)}>
             Ausblenden

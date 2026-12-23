@@ -33,7 +33,7 @@ export function normalize(text: string): string {
 // sites disagree on whether the title repeats them.
 const FEATURING = /\s*(?:[([]\s*(?:feat|ft|featuring|with)\b\.?[^)\]]*[)\]]|-\s*(?:feat|ft|featuring)\b\.?.*$)/gi;
 
-const titleKey = (title: string) => normalize(title.replace(FEATURING, ""));
+export const titleKey = (title: string): string => normalize(title.replace(FEATURING, ""));
 
 /** Whole-word prefix: "shakira burna boy" starts with "shakira", not with "shak". */
 const startsWithWords = (text: string, prefix: string) => prefix !== "" && (text === prefix || text.startsWith(`${prefix} `));

@@ -39,7 +39,7 @@ const pipeline = createPipeline({
   downloadCover,
   writeMp3,
   place,
-  hasVideo: songs.has,
+  findSong: songs.find,
 });
 pipeline.on((event) => {
   if (event.type === "song") songs.add(event.file).catch((e) => console.error(`Reading ${event.file} failed:`, e));

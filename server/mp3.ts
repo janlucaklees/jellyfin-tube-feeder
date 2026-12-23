@@ -12,6 +12,7 @@ export type SongRecord = Omit<Song, "file">;
 const FIELD = {
   videoId: "TUBEFEEDER_VIDEO_ID",
   sourceUrl: "TUBEFEEDER_SOURCE_URL",
+  audioUrl: "TUBEFEEDER_AUDIO_URL",
   added: "TUBEFEEDER_ADDED",
   fallbacks: "TUBEFEEDER_FALLBACKS",
 } as const;
@@ -25,6 +26,7 @@ function metadataArgs(song: SongRecord): string[] {
     ["date", song.year?.toString()],
     [FIELD.videoId, song.videoId],
     [FIELD.sourceUrl, song.sourceUrl],
+    [FIELD.audioUrl, song.audioUrl],
     [FIELD.added, song.added],
     [FIELD.fallbacks, song.fallbacks.join(",")],
   ];
@@ -76,6 +78,7 @@ export async function readSong(file: string): Promise<Song | null> {
     ...(Number.isFinite(year) ? { year } : {}),
     videoId,
     sourceUrl: tags[FIELD.sourceUrl] ?? "",
+    ...(tags[FIELD.audioUrl] ? { audioUrl: tags[FIELD.audioUrl] } : {}),
     added: tags[FIELD.added] ?? "",
     fallbacks: (tags[FIELD.fallbacks] ?? "").split(",").filter(Boolean) as TagName[],
   };
