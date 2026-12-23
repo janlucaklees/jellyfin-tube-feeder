@@ -19,8 +19,8 @@ RUN apt-get update && \
     apt-get -y install --no-install-recommends ffmpeg curl ca-certificates && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 # Deliberately the latest yt-dlp: YouTube breaks old versions. CI rebuilds the image weekly.
-RUN curl -fsSL -o /usr/local/bin/yt-dlp https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux && \
-    chmod +x /usr/local/bin/yt-dlp
+# ADD and not curl: a RUN line stays in the build cache for ever, ADD looks for a new file.
+ADD --chmod=755 https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux /usr/local/bin/yt-dlp
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production
 COPY server server
