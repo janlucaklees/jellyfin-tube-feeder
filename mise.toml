@@ -1,56 +1,166 @@
+[vars]
+nix = "nix develop --quiet --no-warn-dirty -c"
+
 [env]
+PROJECT = "natatube"
+# The branch as a host name: feat/new-login becomes feat-new-login.
+BRANCH = "{{ exec(command='(git branch --show-current | grep . || echo detached) | tr A-Z a-z | sed -E \"s/[^a-z0-9]+/-/g; s/^-+//\" | cut -c1-40 | sed -E \"s/-+$//\"') }}"
 HOST_UID = "{{ exec(command='id -u') }}"
 HOST_GID = "{{ exec(command='id -g') }}"
 
-# Docker would create a missing ./music as root, which the app (running as you) cannot write.
-[tasks.music-dir]
-hide = true
-run = "mkdir -p music"
+[tasks.init]
+description = "Make a fresh clone or worktree ready to work"
+depends = ["hooks", "deps"]
 
-[tasks.build]
-description = "Builds the images (also updates yt-dlp to the latest release)"
-run = "docker compose --profile dev build --pull"
+[tasks.hooks]
+description = "Install the commit hooks"
+run = "lefthook install --reset-hooks-path"
 
 [tasks.deps]
-description = "Installs the JS dependencies into ./node_modules (inside the container)"
-depends = ["music-dir"]
-run = "docker compose run -q --rm --no-deps app bun install"
-
-[tasks.up]
-description = "Builds the UI, then starts the app on http://localhost:3000 with Ollama (songs land in ./music)"
-depends = ["music-dir"]
+description = "Install the packages"
+depends = ["network", "folders"]
+sources = ["package.json", "bun.lock"]
+outputs = ["node_modules/.installed"]
 run = [
-  "docker compose run -q --rm --no-deps app bun run build:ui",
-  "docker compose up -d app",
+	"docker compose run --rm -T --build --no-deps app bun install --frozen-lockfile",
+	"touch node_modules/.installed",
+]
+
+[tasks.network]
+description = "Create the network of the machine's Traefik where it is missing (CI)"
+run = "docker network inspect traefik_network >/dev/null 2>&1 || docker network create traefik_network"
+
+# Docker would create missing ones as root, which the containers (running as you) cannot write.
+[tasks.folders]
+hide = true
+run = "mkdir -p music .ollama"
+
+# --- Run -------------------------------------------------------------------
+
+[tasks.start]
+description = "Start the app with Ollama and print its address (songs land in ./music)"
+depends = ["build"]
+run = [
+	"docker compose up -d --build --wait app",
+	"curl -fsS -o /dev/null --retry 20 --retry-delay 1 --retry-all-errors http://$BRANCH.$PROJECT.localhost/health 2>/dev/null",
+	"echo http://$BRANCH.$PROJECT.localhost",
 ]
 
 [tasks.dev]
-description = "Like `up`, plus the UI dev server with hot reload on http://localhost:5173"
-depends = ["music-dir"]
-run = "docker compose --profile dev up -d"
-
-[tasks.down]
-description = "Stops everything"
-run = "docker compose --profile dev down"
-
-[tasks.logs]
-description = "Follows the app's log"
-run = "docker compose logs -f app"
-
-[tasks.test]
-description = "Runs the unit tests (no network)"
-depends = ["music-dir"]
-run = "docker compose run -q --rm --no-deps app bun test server"
-
-[tasks.check]
-description = "Type-checks server and UI, then runs the unit tests"
-depends = ["music-dir"]
+description = "Like start, with the UI reloading on every change"
+depends = ["deps"]
 run = [
-  "docker compose run -q --rm --no-deps app bun run check",
-  "mise run test",
+	"docker compose --profile dev up -d --build --wait",
+	"curl -fsS -o /dev/null --retry 20 --retry-delay 1 --retry-all-errors http://$BRANCH.$PROJECT.localhost/ 2>/dev/null",
+	"echo http://$BRANCH.$PROJECT.localhost",
 ]
 
+[tasks.stop]
+description = "Stop the project"
+run = "docker compose --profile dev stop"
+
+[tasks.logs]
+description = "Follow the app's log"
+run = "docker compose logs -f app"
+
+[tasks.remove]
+description = "Remove the containers of this checkout (songs and models stay in ./music and ./.ollama)"
+run = "docker compose --profile dev down"
+
+[tasks.build]
+description = "Bundle the UI into dist/ui"
+depends = ["deps"]
+run = "docker compose run --rm -T --no-deps app bun run build:ui"
+
 [tasks.bench]
-description = "Benchmarks AI tagging on real videos (usage: mise run bench [model] [--download])"
-depends = ["music-dir"]
-run = "docker compose run -q --rm app bun bench/run.ts"
+description = "Benchmark AI tagging on real videos (usage: mise run bench [model] [--download])"
+depends = ["deps"]
+run = "docker compose run --rm app bun bench/run.ts"
+
+# --- Check -----------------------------------------------------------------
+
+[tasks.check]
+description = "Everything a pull request has to pass"
+run = [
+	{ task = "format:check" },
+	{ task = "lint" },
+	{ task = "typecheck" },
+	{ task = "reuse" },
+	{ task = "build" },
+]
+
+[tasks.format]
+description = "Format everything, or only the given files"
+run = "{{vars.nix}} treefmt --quiet --no-cache"
+
+[tasks."format:check"]
+description = "Fail when a file is not formatted"
+run = "{{vars.nix}} treefmt --ci"
+
+[tasks.lint]
+description = "Run every linter"
+# One after the other: Nix shells that start at the same time block each other.
+run = "mise run --jobs 1 'lint:*'"
+
+[tasks."lint:code"]
+depends = ["deps"]
+run = "{{vars.nix}} bun --bun eslint --max-warnings 0 ."
+
+# `git grep -l ''` lists the tracked files that are there; `git ls-files` also
+# lists deleted ones until the deletion is staged, and the linters fail on them.
+[tasks."lint:shell"]
+run = "git grep -lz '' -- '*.sh' | xargs -0r {{vars.nix}} shellcheck"
+
+# The encrypted secrets are left out: only SOPS writes them.
+[tasks."lint:yaml"]
+run = "git grep -lz '' -- '*.yml' '*.yaml' ':!*.sops.yaml' | xargs -0r {{vars.nix}} yamllint --strict"
+
+[tasks."lint:markdown"]
+run = [
+	"git grep -lz '' -- '*.md' ':!CHANGELOG.md' | xargs -0r {{vars.nix}} markdownlint-cli2 --no-globs",
+	"git grep -lz '' -- '*.md' ':!CHANGELOG.md' | xargs -0r {{vars.nix}} lychee --offline --include-fragments --fallback-extensions md --no-progress --quiet",
+]
+
+[tasks."lint:docker"]
+run = "git grep -lz '' -- '*Dockerfile*' | xargs -0r {{vars.nix}} hadolint --failure-threshold warning --ignore DL3008 --ignore DL3018"
+
+[tasks."lint:workflows"]
+run = ["{{vars.nix}} actionlint", "{{vars.nix}} zizmor --offline --quiet --min-severity low .github/workflows"]
+
+[tasks."lint:nix"]
+run = "{{vars.nix}} deadnix --fail --no-lambda-pattern-names flake.nix"
+
+[tasks.typecheck]
+description = "Check the types of server and UI"
+depends = ["deps"]
+run = ["{{vars.nix}} bun --bun tsc --noEmit -p .", "{{vars.nix}} bun --bun tsc --noEmit -p ui"]
+
+[tasks.reuse]
+description = "Check that every file has a licence"
+run = "{{vars.nix}} reuse lint --quiet || {{vars.nix}} reuse lint"
+
+# --- Test ------------------------------------------------------------------
+
+[tasks."test:smoke"]
+description = "The short set: on every commit and before stable moves"
+depends = ["deps"]
+run = "mise run test:stack server/web.test.ts server/pipeline.test.ts server/links.test.ts"
+
+[tasks."test:regression"]
+description = "Every test: at night"
+depends = ["deps"]
+run = "mise run test:stack server"
+
+[tasks."test:stack"]
+hide = true
+description = "Run the given tests in Docker, in a stack of their own"
+usage = 'arg "<path>" var=#true'
+run = '''
+#!/usr/bin/env bash
+stack="$PROJECT-test-$$"
+trap 'docker compose -p "$stack" -f compose.test.yml down -v --rmi local --remove-orphans >/dev/null 2>&1' EXIT
+paths=()
+for p in $usage_path; do paths+=("./$p"); done
+# Without --no-env-file, Bun loads the checkout's .env and its settings change the tests.
+docker compose --progress quiet -p "$stack" -f compose.test.yml run --build --rm tests bun --no-env-file test "${paths[@]}"
+'''

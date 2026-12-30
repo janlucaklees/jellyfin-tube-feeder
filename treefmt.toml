@@ -1,0 +1,26 @@
+# One formatter per language. `mise run format` runs them.
+excludes = ["LICENSES/*", "CHANGELOG.md", "bun.lock", "flake.lock", ".release-please-manifest.json", "structure-baseline.json", "eslint-suppressions.json", "*.sops.yaml"]
+
+[formatter.prettier]
+command = "prettier"
+options = ["--write", "--log-level", "warn"]
+includes = [
+	"*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,vue}",
+	"*.{json,jsonc,css,scss,html,md,yml,yaml}",
+]
+
+# Only for a project with Svelte: its plugin is not in nixpkgs, so
+# `prettier-plugin-svelte` and `svelte` have to be in package.json.
+[formatter.prettier-svelte]
+command = "prettier"
+options = ["--write", "--log-level", "warn", "--plugin", "prettier-plugin-svelte"]
+includes = ["*.svelte"]
+
+[formatter.shfmt]
+command = "shfmt"
+options = ["-w"]
+includes = ["*.sh"]
+
+[formatter.nixfmt]
+command = "nixfmt"
+includes = ["*.nix"]
