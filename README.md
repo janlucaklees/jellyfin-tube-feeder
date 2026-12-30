@@ -111,4 +111,4 @@ folder watcher skips a library folder that was empty when Jellyfin started.
 `tubefeeder.home.klees.io`, writing to `/pool/shared/media/Music/Children`. It asks the host's
 shared model at `ai.home.klees.io`; its own Ollama in the pod is the way back. CI
 (`.github/workflows/image.yml`) tests and publishes `ghcr.io/janlucaklees/jellyfin-tube-feeder`
-on every push to `main` and weekly; StorageBaby's Podman auto-update picks it up.
+on every push to `main` and weekly. StorageBaby runs the image pinned in `deploy/storagebaby/quadlet/`.
