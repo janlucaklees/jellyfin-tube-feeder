@@ -18,10 +18,12 @@ services:
       - traefik.http.routers.${PROJECT}-${BRANCH}.rule=Host(`${BRANCH}.${PROJECT}.localhost`)
       - traefik.http.routers.${PROJECT}-${BRANCH}.entrypoints=web
       - traefik.http.services.${PROJECT}-${BRANCH}.loadbalancer.server.port=3000
-    networks: &networks
-      # The project's own network comes first: every worktree is on
-      # traefik_network, and `app` would resolve to any of theirs.
-      default: { priority: 100 }
+    networks:
+      # The project's own network comes first: every worktree is on traefik_network.
+      default:
+        priority: 100
+        # `app` can also name another checkout's app on traefik_network; this cannot.
+        aliases: ['${PROJECT}-${BRANCH}-app']
       traefik_network: { priority: 10 }
 
   # `mise run dev`: the UI with hot reload, under the same address. Its router wins
@@ -30,7 +32,9 @@ services:
     profiles: [dev]
     build: { context: ., target: base }
     user: '${HOST_UID}:${HOST_GID}'
-    environment: { HOME: /tmp }
+    environment:
+      HOME: /tmp
+      API_URL: 'http://${PROJECT}-${BRANCH}-app:3000'
     volumes: ['.:/app']
     command: ['bun', 'run', 'dev:ui']
     depends_on: [app]
@@ -41,7 +45,9 @@ services:
       - traefik.http.routers.${PROJECT}-${BRANCH}-ui.priority=1000
       - traefik.http.routers.${PROJECT}-${BRANCH}-ui.entrypoints=web
       - traefik.http.services.${PROJECT}-${BRANCH}-ui.loadbalancer.server.port=5173
-    networks: *networks
+    networks:
+      default: { priority: 100 }
+      traefik_network: { priority: 10 }
 
   ollama:
     image: ollama/ollama:0.40.13
