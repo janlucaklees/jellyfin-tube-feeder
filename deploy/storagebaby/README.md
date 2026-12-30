@@ -4,8 +4,8 @@ What runs: one pod, `tubefeeder`, at `tubefeeder.<host domain>` (home network on
 
 | Container | Image | Listens |
 | --- | --- | --- |
-| `tubefeeder-app` | `ghcr.io/janlucaklees/jellyfin-tube-feeder:latest` | 3000 — the pod's `container_port` |
-| `tubefeeder-ollama` | `docker.io/ollama/ollama:0.40.13` | 127.0.0.1:11434, pod-internal, idle: only the way back |
+| `tubefeeder-app` | `ghcr.io/janlucaklees/jellyfin-tube-feeder` | 3000 — the pod's `container_port` |
+| `tubefeeder-ollama` | `docker.io/ollama/ollama` | 127.0.0.1:11434, pod-internal, idle: only the way back |
 
 - **Secrets:** `jellyfin_api_key` — a Jellyfin API key (Dashboard → API Keys). The app
   reports every new, edited or deleted song to `https://jellyfin.<host domain>` as a path
@@ -23,7 +23,8 @@ What runs: one pod, `tubefeeder`, at `tubefeeder.<host domain>` (home network on
   the folder to it once. Jellyfin reads it through the media tree's other-read bits, like
   everything else in `/pool/shared/media`.
 - **Backup:** none. The songs are in the media tree, and the app's state is the MP3 tags.
-- **Updates:** both containers `AutoUpdate=registry`; CI rebuilds the app image weekly so
-  yt-dlp keeps up with YouTube.
+- **Updates:** both images are pinned in their units to a version and a digest, and only a
+  change there updates them; the digest decides, the version beside it is only a label. CI
+  builds a fresh app image every week, because yt-dlp has to keep up with YouTube.
 - **Memory:** the model is held by the `ai` service. The pod's own Ollama uses next to
   nothing while nobody asks it.

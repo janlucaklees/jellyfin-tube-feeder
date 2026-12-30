@@ -4,12 +4,11 @@ After=tubefeeder-ollama.service
 Wants=tubefeeder-ollama.service
 
 [Container]
-{# Floating tag: CI rebuilds weekly so yt-dlp stays current, and there is no data
-   migration to pin against -- the state is the MP3 tags. #}
-Image=ghcr.io/janlucaklees/jellyfin-tube-feeder:latest
+{# yt-dlp is part of the image, so songs stop downloading when this gets too old. CI builds
+   a fresh one every week. No data migration: the state is the MP3 tags. #}
+Image=ghcr.io/janlucaklees/jellyfin-tube-feeder:4233b978bbc11c684f3d0a356500e8a1b43c1a73@sha256:4a0767ae070ff32e631dd80caa65fc7b191b637c7e7b13039932d6b2b234a7f7
 ContainerName=tubefeeder-app
 Pod=tubefeeder.pod
-AutoUpdate=registry
 Environment=TZ={{ tz }}
 Environment=LIBRARY_DIR=/music
 Environment=OLLAMA_URL={{ service.config.ollama_url }}

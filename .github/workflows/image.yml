@@ -1,8 +1,8 @@
 name: image
 
 # Builds the app image, runs the unit tests inside it, and publishes it to ghcr.io.
-# Weekly as well, so the yt-dlp baked into the image keeps up with YouTube; StorageBaby
-# picks a new `latest` up through Podman's auto-update.
+# Weekly as well, so the yt-dlp baked into the image keeps up with YouTube. StorageBaby
+# runs the image pinned in deploy/storagebaby/quadlet/.
 on:
   push:
     branches: [main]
