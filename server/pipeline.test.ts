@@ -125,12 +125,14 @@ test('runs jobs one after another through every stage into the library', async (
 	});
 });
 
-test('the same video twice in one paste becomes one job', () => {
+test('the same video twice in one paste becomes one job', async () => {
 	const pipeline = createPipeline(deps());
 	const { jobs } = pipeline.enqueue(
 		`${link('aaaaaaaaaaa')} https://www.youtube.com/watch?v=aaaaaaaaaaa`,
 	);
 	expect(jobs).toHaveLength(1);
+	// Or the job finishes during the next test and writes into its library.
+	await pipeline.idle();
 });
 
 test('a video already in the library gets no job at all, only the song it is', async () => {
@@ -166,10 +168,11 @@ test('a song that reached the library while it waited in the queue stops as a du
 	expect(written.map((r) => r.videoId)).toEqual(['aaaaaaaaaaa']);
 });
 
-test('a video that is already queued is not queued again', () => {
+test('a video that is already queued is not queued again', async () => {
 	const pipeline = createPipeline(deps());
 	pipeline.enqueue(link('aaaaaaaaaaa'));
 	expect(pipeline.enqueue(link('aaaaaaaaaaa')).jobs).toHaveLength(0);
+	await pipeline.idle();
 });
 
 test('a failing job reports its error and the next one still runs', async () => {
