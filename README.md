@@ -61,20 +61,21 @@ the video names a real album or a hint says otherwise.
 
 ## Local development
 
-Everything runs in Docker through [mise](https://mise.jdx.dev):
+Everything runs in Docker through [mise](https://mise.jdx.dev), each checkout under its own
+address through the machine's Traefik:
 
 ```sh
-mise trust
-mise run build      # images (also refreshes yt-dlp)
-mise run deps       # node_modules, installed inside the container
-mise run up         # app on http://localhost:3000, songs land in ./music
-mise run dev        # plus the UI dev server with hot reload on http://localhost:5173
-mise run check      # type-check + unit tests
+mise trust && mise run init   # commit hooks, node_modules (installed inside the container)
+mise run start      # app and Ollama, prints http://<branch>.natatube.localhost; songs land in ./music
+mise run dev        # the same, with the UI reloading on every change
+mise run check      # format, lint, type-check, licences, UI bundle
+mise run test:smoke # the short test set; test:regression runs every test
 mise run logs
-mise run down
+mise run stop
 ```
 
-The first start makes the Ollama container download the model (~7 GB) into a volume.
+`mise tasks` lists everything else. The first start makes the Ollama container download the
+model (~7 GB) into `./.ollama`.
 
 ## Benchmark: is a model good enough?
 
@@ -90,16 +91,16 @@ wrong. `gemma4:e2b` (default): 8/8, about 4 s per song on a laptop CPU.
 
 ## Configuration
 
-| Env | Default | |
-| --- | --- | --- |
-| `LIBRARY_DIR` | `/music` | where songs are written |
-| `OLLAMA_URL` | `http://127.0.0.1:11434` | |
-| `OLLAMA_API_KEY` | — | sent as a bearer token, for an Ollama shared behind a key check |
-| `MODEL` | `gemma4:e2b` | any Ollama model with structured output |
-| `PORT` | `3000` | |
-| `JELLYFIN_URL` | — | e.g. `https://jellyfin.home.klees.io` |
-| `JELLYFIN_API_KEY` | — | without it, Jellyfin is not told about changes |
-| `JELLYFIN_LIBRARY_PATH` | — | the library folder as Jellyfin sees it, e.g. `/media/Music/Children` |
+| Env                     | Default                  |                                                                      |
+| ----------------------- | ------------------------ | -------------------------------------------------------------------- |
+| `LIBRARY_DIR`           | `/music`                 | where songs are written                                              |
+| `OLLAMA_URL`            | `http://127.0.0.1:11434` |                                                                      |
+| `OLLAMA_API_KEY`        | —                        | sent as a bearer token, for an Ollama shared behind a key check      |
+| `MODEL`                 | `gemma4:e2b`             | any Ollama model with structured output                              |
+| `PORT`                  | `3000`                   |                                                                      |
+| `JELLYFIN_URL`          | —                        | e.g. `https://jellyfin.home.klees.io`                                |
+| `JELLYFIN_API_KEY`      | —                        | without it, Jellyfin is not told about changes                       |
+| `JELLYFIN_LIBRARY_PATH` | —                        | the library folder as Jellyfin sees it, e.g. `/media/Music/Children` |
 
 With the three Jellyfin settings, every new, edited or deleted song is reported to
 Jellyfin (`POST /Library/Media/Updated`), so it shows up within seconds. Jellyfin's own
@@ -109,6 +110,13 @@ folder watcher skips a library folder that was empty when Jellyfin started.
 
 `deploy/storagebaby/` is the StorageBaby contract: a pod with the app at
 `tubefeeder.home.klees.io`, writing to `/pool/shared/media/Music/Children`. It asks the host's
-shared model at `ai.home.klees.io`; its own Ollama in the pod is the way back. CI
-(`.github/workflows/image.yml`) tests and publishes `ghcr.io/janlucaklees/jellyfin-tube-feeder`
-on every push to `main` and weekly. StorageBaby runs the image pinned in `deploy/storagebaby/quadlet/`.
+shared model at `ai.home.klees.io`; its own Ollama in the pod is the way back. A merge to
+`main` runs the checks and the short tests (`.github/workflows/main.yml`), then moves the
+branch `stable` there and publishes `ghcr.io/janlucaklees/jellyfin-tube-feeder` from it
+(`image.yml`), and again every week from `stable`, so yt-dlp stays current. StorageBaby runs
+the image pinned in `deploy/storagebaby/quadlet/`.
+
+## License
+
+Free for noncommercial use under the PolyForm Noncommercial License 1.0.0. For commercial
+use, a separate licence is available on request: <email@janlucaklees.de>.
