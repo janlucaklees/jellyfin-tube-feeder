@@ -111,7 +111,7 @@ folder watcher skips a library folder that was empty when Jellyfin started.
 `deploy/storagebaby/` is the StorageBaby contract: a pod with the app at
 `tubefeeder.home.klees.io`, writing to `/pool/shared/media/Music/Children`. It asks the host's
 shared model at `ai.home.klees.io`; its own Ollama in the pod is the way back. A merge to
-`main` runs the checks and the short tests (`.github/workflows/main.yml`), then moves the
+`master` runs the checks and every test (`.github/workflows/master.yml`), then moves the
 branch `stable` there and publishes `ghcr.io/janlucaklees/jellyfin-tube-feeder` from it
 (`image.yml`), and again every week from `stable`, so yt-dlp stays current. StorageBaby runs
 the image pinned in `deploy/storagebaby/quadlet/`.

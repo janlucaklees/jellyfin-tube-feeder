@@ -2,13 +2,13 @@ name: Pull request
 
 on:
   pull_request:
-    branches: [main]
+    branches: [master]
 
 permissions:
   contents: read
 
 jobs:
-  # The ruleset on `main` requires this job by its name.
+  # The ruleset on `master` requires this job by its name.
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -1,13 +1,5 @@
 # Deviations from the standard
 
-**R10 Green or red.** and **R11 `stable` is what ships.**
-Instead: the main branch is `main`, not `master`. Workflows and rulesets name `main`.
-Reason: StorageBaby reads the deployment from `main`
-(`hosts/StorageBaby/services/tubefeeder/source.yml`, `ref: main`), so a rename has to change
-both repositories at once.
-Ends: when the branch is renamed and StorageBaby's pointer follows in the same step.
-Approved: open
-
 **R4 Services in Docker.**
 Instead: the published image runs as container root, and so does the pod's Ollama.
 Locally every container runs as you.

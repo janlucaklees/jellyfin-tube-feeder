@@ -3,7 +3,7 @@ name: Image
 # StorageBaby runs the image pinned in deploy/storagebaby/quadlet/, by the full commit
 # and its digest; publishing never deploys by itself.
 on:
-  workflow_dispatch: # by main.yml, once `stable` has moved
+  workflow_dispatch: # by master.yml, once `stable` has moved
   # Weekly as well, so the yt-dlp baked into the image keeps up with YouTube.
   schedule:
     - cron: '17 4 * * 1'

@@ -24,12 +24,12 @@ jobs:
           persist-credentials: false
       # Compared with the last finished run, not with a time: GitHub starts
       # scheduled runs hours late, and a commit could fall between two of them.
-      - name: Has main changed since the last run?
+      - name: Has master changed since the last run?
         id: changed
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          last=$(gh run list --workflow nightly.yml --branch main --status completed --limit 20 \
+          last=$(gh run list --workflow nightly.yml --branch master --status completed --limit 20 \
             --json headSha,conclusion \
             --jq 'map(select(.conclusion == "success" or .conclusion == "failure"))[0].headSha // ""')
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ "$last" != "$GITHUB_SHA" ]; then
