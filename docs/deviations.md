@@ -14,8 +14,9 @@ Approved: open
 **R9 Tests in Docker.**
 Instead: the tests run in Docker against the real ffmpeg, but Ollama, YouTube (yt-dlp),
 Spotify and Jellyfin are stand-ins inside the tests.
-Reason: YouTube, Spotify and Jellyfin are services on the internet or the home server, with
-no container that answers like them; a real Ollama needs a 7 GB model per test run.
-`mise run bench` runs the real fetch and the real model by hand.
-Ends: permanent
-Approved: open
+Reason: a real AI model answers differently each time and would make the tests flaky.
+YouTube and Spotify are services on the internet with no container that answers like them.
+`mise run bench` runs the real YouTube fetch and the real model by hand. Jellyfin does have
+a container; it is to-do T-001.
+Ends: permanent for Ollama, YouTube and Spotify; for Jellyfin with T-001.
+Approved: 2026-12-31
