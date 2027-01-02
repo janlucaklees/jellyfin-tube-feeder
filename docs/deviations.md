@@ -7,8 +7,8 @@ Reason: on StorageBaby, rootless Podman maps container root to the unprivileged 
 which owns the music folder in the media tree (`owner: 0` in
 `deploy/storagebaby/service.yml`). Another user in the image would mean handing the library
 over to a new owner on the server.
-Ends: when the deployment hands the music folder and the models to a non-root user in the
-container.
+Ends: with JLK's decision that every container on his server runs as a normal user inside
+the container; it is carried out separately, for this project too.
 Approved: open
 
 **R9 Tests in Docker.**

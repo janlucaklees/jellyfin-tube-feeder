@@ -103,7 +103,7 @@ export function App() {
 	return (
 		<main>
 			<header>
-				<h1>Tube Feeder</h1>
+				<h1>Jellyfin Tube Feeder</h1>
 				<p>
 					YouTube- oder Spotify-Link einfügen, das fertig getaggte Lied landet
 					in Jellyfin.

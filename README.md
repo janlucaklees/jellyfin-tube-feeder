@@ -1,4 +1,4 @@
-# jellyfin-tube-feeder
+# Jellyfin Tube Feeder
 
 Paste a YouTube or Spotify song link into a web page (it starts by itself); get properly tagged MP3s in
 the Jellyfin music library. A local AI model (Ollama) works out artist, title, album and year from the video
@@ -66,7 +66,7 @@ address through the machine's Traefik:
 
 ```sh
 mise trust && mise run init   # commit hooks, node_modules (installed inside the container)
-mise run start      # app and Ollama, prints http://<branch>.natatube.localhost; songs land in ./music
+mise run start      # app and Ollama, prints http://<branch>.jellyfin-tube-feeder.localhost; songs land in ./music
 mise run dev        # the same, with the UI reloading on every change
 mise run check      # format, lint, type-check, licences, UI bundle
 mise run test:smoke # the short test set; test:regression runs every test
@@ -113,8 +113,9 @@ folder watcher skips a library folder that was empty when Jellyfin started.
 shared model at `ai.home.klees.io`; its own Ollama in the pod is the way back. A merge to
 `master` runs the checks and every test (`.github/workflows/master.yml`), then moves the
 branch `stable` there and publishes `ghcr.io/janlucaklees/jellyfin-tube-feeder` from it
-(`image.yml`), and again every week from `stable`, so yt-dlp stays current. StorageBaby runs
-the image pinned in `deploy/storagebaby/quadlet/`.
+(`image.yml`), and again every week from `stable`, so yt-dlp stays current. Each release adds
+an image with its version as the tag (`1.2.3`), which no later build replaces. StorageBaby
+runs the image pinned in `deploy/storagebaby/quadlet/`.
 
 ## License
 

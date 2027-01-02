@@ -2,7 +2,7 @@
 nix = "nix develop --quiet --no-warn-dirty -c"
 
 [env]
-PROJECT = "natatube"
+PROJECT = "jellyfin-tube-feeder"
 # The branch as a host name: feat/new-login becomes feat-new-login.
 BRANCH = "{{ exec(command='(git branch --show-current | grep . || echo detached) | tr A-Z a-z | sed -E \"s/[^a-z0-9]+/-/g; s/^-+//\" | cut -c1-40 | sed -E \"s/-+$//\"') }}"
 HOST_UID = "{{ exec(command='id -u') }}"

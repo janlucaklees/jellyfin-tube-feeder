@@ -1,4 +1,4 @@
-# tubefeeder on StorageBaby
+# Jellyfin Tube Feeder on StorageBaby
 
 What runs: one pod, `tubefeeder`, at `tubefeeder.<host domain>` (home network only).
 
