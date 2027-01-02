@@ -72,7 +72,8 @@ jobs:
       - if: steps.release.outputs.prs_created == 'true'
         run: gh workflow run release-checks.yml --ref "$BRANCH"
         env:
-          BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+          # GitHub reads this also when the step is skipped, and then there is no `pr`.
+          BRANCH: ${{ fromJSON(steps.release.outputs.pr || '{}').headBranchName }}
       # When the release exists but this job is red, start image.yml by hand with
       # the version: a second run of this job finds no new release.
       - if: steps.release.outputs.release_created
