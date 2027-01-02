@@ -3,6 +3,8 @@ name: Pull request
 on:
   pull_request:
     branches: [master]
+  # By release-checks.yml, for the release pull request.
+  workflow_call:
 
 permissions:
   contents: read
