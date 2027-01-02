@@ -1,11 +1,13 @@
 # Duplicate detection — design (short)
 
 ## Intent
+
 JLK does not want the same song twice in the library. Two cases: the very same recording
 pasted again (also by another route: a Spotify link whose audio is a YouTube video already
 there), and the same song uploaded to YouTube several times under different video ids.
 
 ## Goals / non-goals
+
 - Goal (hard check): a link to a recording already in the library adds nothing and does
   nothing further; the page says "you already have this song" and jumps to it.
 - Goal (soft check): once artist and title are known, a song with the same artist and title
@@ -15,6 +17,7 @@ there), and the same song uploaded to YouTube several times under different vide
 - Anti-goal: false alarms. The soft check is conservative.
 
 ## Design
+
 1. **Recording identity.** A YouTube song is its video id. A Spotify song is its track id and,
    new, the recording it was downloaded from: `TUBEFEEDER_AUDIO_URL` in the MP3. That
    recording is known by its YouTube video id, or by its URL when it came from SoundCloud.
@@ -33,6 +36,7 @@ there), and the same song uploaded to YouTube several times under different vide
    matches.
 
 ## Calls left to the builder (made)
+
 - "Ida" and "Ida, Paul" do not match: a second main artist may be another recording.
 - "(Live)", "(Remix)", "Teil 2" are part of the title and do not match the plain title.
 - The note "you already have this song" sits under the input (the page's status line) with

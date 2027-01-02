@@ -1,49 +1,84 @@
-name: image
+name: Image
 
-# Builds the app image, runs the unit tests inside it, and publishes it to ghcr.io.
-# Weekly as well, so the yt-dlp baked into the image keeps up with YouTube. StorageBaby
-# runs the image pinned in deploy/storagebaby/quadlet/.
+# StorageBaby runs the image pinned in deploy/storagebaby/quadlet/, by the full commit
+# and its digest; publishing never deploys by itself.
 on:
-  push:
-    branches: [main]
-  pull_request:
-  schedule:
-    - cron: "17 4 * * 1"
+  # By master.yml: once `stable` has moved, and again for each release.
   workflow_dispatch:
+    inputs:
+      version:
+        description: Tag of a release (vX.Y.Z). Empty builds `latest`.
+        type: string
+  # Weekly as well, so the yt-dlp baked into the image keeps up with YouTube.
+  schedule:
+    - cron: '17 4 * * 1'
 
 permissions:
   contents: read
-  packages: write
 
-env:
-  IMAGE: ghcr.io/${{ github.repository }}
+# One `latest` at a time: of two builds side by side, the older could finish last and
+# stay `latest`. Each builds what `stable` is when it starts, so it does no harm that
+# GitHub drops a waiting run for a newer one. A release must not be dropped: every
+# version has a group of its own.
+concurrency:
+  group: image-${{ inputs.version || 'latest' }}
+  cancel-in-progress: false
 
 jobs:
   image:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: docker/setup-buildx-action@v3
-
-      - name: Build
-        uses: docker/build-push-action@v6
+      # Also when it is started by hand on another branch, and on schedule.
+      - uses: actions/checkout@v7
+        with:
+          ref: stable
+          fetch-depth: 0 # with the tags, and all that `stable` contains
+          persist-credentials: false
+      # `stable` may have moved on since: the version is the commit of its tag.
+      - name: Go to the commit of the release
+        if: inputs.version
+        run: |
+          grep -qxE 'v[0-9]+\.[0-9]+\.[0-9]+' <<<"$VERSION"
+          git merge-base --is-ancestor "refs/tags/$VERSION" HEAD || { echo "$VERSION is not in stable" >&2; exit 1; }
+          git checkout --detach "refs/tags/$VERSION"
+        env:
+          VERSION: ${{ inputs.version }}
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/metadata-action@v6
+        id: meta
+        with:
+          context: git # the commit checked out above
+          images: ghcr.io/${{ github.repository }}
+          flavor: latest=false # only where it says so below
+          # The full commit, as the quadlet pins it.
+          tags: |
+            type=raw,value=latest,enable=${{ !inputs.version }}
+            type=sha,format=long,prefix=,enable=${{ !inputs.version }}
+            type=semver,pattern={{version}},value=${{ inputs.version }},enable=${{ !!inputs.version }}
+      - name: Never replace a version that is already published
+        if: inputs.version
+        run: |
+          if found=$(docker buildx imagetools inspect "$IMAGE" 2>&1); then
+            echo "$IMAGE exists already" >&2
+            exit 1
+          fi
+          # Any other error, such as a registry that is down, proves nothing.
+          grep -q 'not found$' <<<"$found" || { echo "$found" >&2; exit 1; }
+        env:
+          IMAGE: ${{ steps.meta.outputs.tags }} # for a version it is only one
+      - uses: docker/build-push-action@v7
         with:
           context: .
           target: runtime
-          load: true
-          tags: ${{ env.IMAGE }}:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - name: Unit tests
-        run: docker run --rm ${{ env.IMAGE }}:ci bun test server
-
-      - name: Publish
-        if: github.event_name != 'pull_request'
-        run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker tag ${{ env.IMAGE }}:ci ${{ env.IMAGE }}:latest
-          docker tag ${{ env.IMAGE }}:ci ${{ env.IMAGE }}:${{ github.sha }}
-          docker push ${{ env.IMAGE }}:latest
-          docker push ${{ env.IMAGE }}:${{ github.sha }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

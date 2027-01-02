@@ -33,10 +33,12 @@
 ### Task 1: Scaffold the app (replace the CLI)
 
 **Files:**
+
 - Delete: `src/`, `bin/`
 - Create: `server/config.ts`, `package.json`, `tsconfig.json`, `ui/tsconfig.json`, `vite.config.ts`, `Dockerfile`, `compose.yml`, `mise.toml`, `.gitignore`, `.dockerignore`
 
 **Interfaces:**
+
 - Produces: `config: { libraryDir: string; ollamaUrl: string; model: string; port: number }` from `server/config.ts`.
 
 - [ ] Step 1: package.json deps `solid-js@2.0.3`, `@solidjs/web@2.0.3`; dev `vite@^8`, `@solidjs/vite-plugin@^3`, `typescript`, `@types/bun`. Scripts: `build:ui` (vite build → `dist/ui`), `start` (`bun server/main.ts`).
@@ -50,6 +52,7 @@
 **Files:** Create `server/library.ts`, Test `server/library.test.ts`
 
 **Interfaces:**
+
 - Produces: `segment(s: string): string`; `songPath(dir: string, t: {artist; title; album}): string` (relative); `uniquePath(abs: string): string`; `place(libraryDir, from: string, tags): Promise<string>` (moves/renames into layout, returns new abs path, prunes empty dirs left behind); `remove(libraryDir, file): Promise<void>` (deletes + prunes); `listMp3(libraryDir): Promise<string[]>`.
 
 - [ ] Step 1: Tests: `segment("AC/DC")==="AC_DC"`, `segment("  ...  ")` non-empty (`"_"`), trailing dots/spaces stripped, length ≤ 120; `songPath` → `Ida/Hallo du!/Ida - Hallo du!.mp3`; `uniquePath` appends ` (2)`; `place` into tmp dir moves file and removes the now-empty old `Artist/Album` folders but never `libraryDir` itself; `place` onto an occupied target yields ` (2)`.
@@ -60,6 +63,7 @@
 **Files:** Create `server/mp3.ts`, `server/tagger.ts`, Tests `server/mp3.test.ts`, `server/tagger.test.ts`
 
 **Interfaces:**
+
 - Produces: `type Tags = { artist: string; title: string; album: string; year?: number }`; `type Song = Tags & { file: string; videoId: string; sourceUrl: string; added: string; fallbacks: (keyof Tags)[] }`.
 - `mp3.writeMp3(audio, cover: string | null, song: Omit<Song,"file">, target): Promise<void>` (cover cropped square; ID3v2.3; TXXX frames via `-metadata TUBEFEEDER_…=`); `mp3.retag(file, song): Promise<void>` (copy streams incl. cover, new tags, atomic replace); `mp3.readSong(file): Promise<Song | null>` (ffprobe JSON; null without `TUBEFEEDER_VIDEO_ID`); `mp3.readCover(file): Promise<Uint8Array | null>`.
 - `tagger.resolveTags(info: VideoInfo, opts: { hint?: string; ask?: (info, hint?) => Promise<Partial<Tags>> }): Promise<{ tags: Tags; fallbacks: (keyof Tags)[] }>`; `tagger.askOllama(url, model)` returns the default `ask`.
@@ -72,6 +76,7 @@
 **Files:** Create `server/youtube.ts`, Test `server/youtube.test.ts`
 
 **Interfaces:**
+
 - Produces: `type VideoInfo` (prototype fields + `id`, `webpage_url`); `parseLinks(text: string): { videoId: string; url: string }[]` (deduped, canonical `https://www.youtube.com/watch?v=<id>`); `fetchInfo(url)`; `download(url, dir): Promise<{ audio: string; cover: string | null }>`.
 
 - [ ] Step 1: Tests for `parseLinks`: watch?v= with `&list=&t=`, `youtu.be/ID?si=`, `music.youtube.com/watch?v=`, `youtube.com/shorts/ID`, junk words ignored, duplicates collapsed, order kept.
@@ -82,6 +87,7 @@
 **Files:** Create `server/pipeline.ts`, Test `server/pipeline.test.ts`
 
 **Interfaces:**
+
 - Consumes: Tasks 2–4.
 - Produces: `type JobState = "queued"|"fetching"|"tagging"|"downloading"|"writing"|"done"|"duplicate"|"failed"`; `type Job = { id: string; url: string; videoId: string; state: JobState; title?: string; error?: string; songFile?: string }`; `createPipeline(deps: { libraryDir; fetchInfo; download; resolveTags; writeMp3; findByVideoId(id): Promise<Song|null> }) → { enqueue(text): Job[]; retry(id); dismiss(id); jobs(): Job[]; on(listener: (e: { type: "job"; job: Job } | { type: "song"; videoId: string } | { type: "song-removed"; videoId: string }) => void) }`. One job at a time; work dir under `os.tmpdir()`, always cleaned.
 

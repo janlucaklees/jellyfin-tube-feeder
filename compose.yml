@@ -1,33 +1,60 @@
-# Local development. Production runs from deploy/storagebaby/ instead.
-name: tube-feeder
+# Local development, one stack per checkout. Production runs from deploy/storagebaby/ instead.
+name: ${PROJECT}-${BRANCH}
+
 services:
   app:
-    build: { context: ., target: runtime }
-    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    build: { context: ., target: dev }
+    user: '${HOST_UID}:${HOST_GID}'
     environment:
       HOME: /tmp
       LIBRARY_DIR: /music
       OLLAMA_URL: http://ollama:11434
-      MODEL: "${MODEL:-gemma4:e2b}"
-    volumes:
-      - ./:/app
-      - ./music:/music
-    ports: ["3000:3000"]
+      MODEL: '${MODEL:-gemma4:e2b}'
+    volumes: ['.:/app', './music:/music']
     depends_on: [ollama]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik_network
+      - traefik.http.routers.${PROJECT}-${BRANCH}.rule=Host(`${BRANCH}.${PROJECT}.localhost`)
+      - traefik.http.routers.${PROJECT}-${BRANCH}.entrypoints=web
+      - traefik.http.services.${PROJECT}-${BRANCH}.loadbalancer.server.port=3000
+    networks:
+      default:
+        # `app` can also name another checkout's app on traefik_network; this cannot.
+        # It may have 63 characters at most: 20 for PROJECT, up to 40 for BRANCH.
+        aliases: ['${PROJECT}-${BRANCH}']
+      traefik_network:
 
+  # `mise run dev`: the UI with hot reload, under the same address. Its router wins
+  # while it runs; it hands /api on to the app.
   ui:
     profiles: [dev]
     build: { context: ., target: base }
-    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
-    environment: { HOME: /tmp }
-    volumes: ["./:/app"]
-    command: ["bun", "run", "dev:ui"]
-    ports: ["5173:5173"]
+    user: '${HOST_UID}:${HOST_GID}'
+    environment:
+      HOME: /tmp
+      API_URL: 'http://${PROJECT}-${BRANCH}:3000'
+    volumes: ['.:/app']
+    command: ['bun', 'run', 'dev:ui']
     depends_on: [app]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik_network
+      - traefik.http.routers.${PROJECT}-${BRANCH}-ui.rule=Host(`${BRANCH}.${PROJECT}.localhost`)
+      - traefik.http.routers.${PROJECT}-${BRANCH}-ui.priority=1000
+      - traefik.http.routers.${PROJECT}-${BRANCH}-ui.entrypoints=web
+      - traefik.http.services.${PROJECT}-${BRANCH}-ui.loadbalancer.server.port=5173
+    networks: [default, traefik_network]
 
   ollama:
     image: ollama/ollama:0.40.13
-    volumes: ["ollama:/root/.ollama"]
+    user: '${HOST_UID}:${HOST_GID}'
+    environment:
+      HOME: /tmp
+      OLLAMA_MODELS: /models
+    # In the checkout, so the models belong to you; ~7 GB, fetched on the first start.
+    volumes: ['./.ollama:/models']
 
-volumes:
-  ollama:
+networks:
+  traefik_network:
+    external: true

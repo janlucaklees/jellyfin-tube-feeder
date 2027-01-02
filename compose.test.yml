@@ -1,0 +1,9 @@
+# A stack of its own for every test run, thrown away afterwards. The tests call the
+# real ffmpeg; Ollama, YouTube, Spotify and Jellyfin are stand-ins inside the tests.
+services:
+  tests:
+    build: { context: ., target: dev }
+    user: '${HOST_UID}:${HOST_GID}'
+    environment: { HOME: /tmp }
+    volumes: ['.:/app']
+    network_mode: none

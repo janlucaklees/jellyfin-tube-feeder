@@ -1,4 +1,4 @@
-# Tube Feeder: paste YouTube links, get AI-tagged MP3s in the Jellyfin music tree.
+# Jellyfin Tube Feeder: paste YouTube links, get AI-tagged MP3s in the Jellyfin music tree.
 # Lives in its own repository; StorageBaby holds only a pointer to this folder.
 name: tubefeeder
 domain: tubefeeder
@@ -18,7 +18,7 @@ binds:
       container: /music,
       mode: rw,
       group: media,
-      owner: 0
+      owner: 0,
     }
 config:
   # The host's shared Ollama (StorageBaby's `ai` service). The way back is this pod's own:

@@ -56,6 +56,7 @@ It is a machine, not a tool: links in, finished library out, error messages when
 ## Approaches
 
 Database vs. filesystem state:
+
 - SQLite / JSON DB — rejected: JLK wants nothing to back up and restore-from-files.
 - Sidecar JSON per song — rejected (JLK's pick after trade-off): doubles files in Jellyfin's
   folders, must move with the song, can disagree with the MP3.
@@ -64,6 +65,7 @@ Database vs. filesystem state:
   In-progress jobs live in memory only and are lost on restart (accepted).
 
 Web stack:
+
 - Server-rendered HTML with partial updates — no build step, but JLK chose Solid.
 - Full Renaissance split (SvelteKit + API + worker containers) — far beyond three screens.
 - **Bun server + SolidJS 2 single page (chosen by JLK)**: one image; Bun serves the JSON API,
@@ -94,6 +96,7 @@ Song identity: the video id (TXXX `TUBEFEEDER_VIDEO_ID`). A link whose video id 
 the library is not downloaded again; its job finishes as "already in library".
 
 API:
+
 - `GET /api/songs` — library scan, newest `added` first.
 - `POST /api/jobs` `{links: string}` — split on whitespace, enqueue each valid YouTube link.
 - `GET /api/events` — SSE: job snapshots and song changes.
@@ -115,7 +118,7 @@ API:
 ## Deployment
 
 - `Dockerfile`: multi-stage — build the UI with Bun/Vite, runtime `oven/bun:1.3-debian` + ffmpeg
-  + latest yt-dlp; runs as root inside (rootless: that is the service user).
+  - latest yt-dlp; runs as root inside (rootless: that is the service user).
 - GitHub Actions: on push to `main` build and push `ghcr.io/janlucaklees/jellyfin-tube-feeder`
   (`latest` + sha); weekly scheduled rebuild so yt-dlp stays current; unit tests gate the push.
 - `deploy/storagebaby/`: pod with `tubefeeder-app` and `tubefeeder-ollama`;
