@@ -12,7 +12,8 @@ RUN apt-get update && \
 # ADD and not curl: a RUN line stays in the build cache for ever, ADD looks for a new file.
 ADD --chmod=755 https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux /usr/local/bin/yt-dlp
 EXPOSE 3000
-HEALTHCHECK CMD ["sh", "-c", "curl -fs http://127.0.0.1:3000/health || exit 1"]
+HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --start-interval=1s \
+	CMD ["sh", "-c", "curl -fs http://127.0.0.1:3000/health || exit 1"]
 
 # Development and tests: the checkout is mounted into it.
 FROM tools AS dev

@@ -142,12 +142,12 @@ run = "{{vars.nix}} reuse lint --quiet || {{vars.nix}} reuse lint"
 # --- Test ------------------------------------------------------------------
 
 [tasks."test:smoke"]
-description = "The short set: on every commit and before stable moves"
+description = "The short set, for while you work"
 depends = ["deps"]
 run = "mise run test:stack server/web.test.ts server/pipeline.test.ts server/links.test.ts"
 
 [tasks."test:regression"]
-description = "Every test: at night"
+description = "Every test: before stable moves and at night"
 depends = ["deps"]
 run = "mise run test:stack server"
 

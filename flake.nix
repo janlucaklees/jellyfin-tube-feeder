@@ -24,6 +24,14 @@
           zizmor
           deadnix
         ];
+        # Every `nix develop -c` makes a folder of its own for temporary files and never
+        # removes it. Each one collected a new compile cache of Node, and after days
+        # /tmp was full. Without the folder, the tools use and share the normal one.
+        shellHook = ''
+          export TMPDIR="''${NIX_BUILD_TOP%/*}"
+          export TMP="$TMPDIR" TEMP="$TMPDIR" TEMPDIR="$TMPDIR"
+          rmdir "$NIX_BUILD_TOP" && unset NIX_BUILD_TOP
+        '';
       };
     };
 }

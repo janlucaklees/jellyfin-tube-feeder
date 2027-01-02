@@ -12,8 +12,6 @@ pre-commit:
       run: mise run reuse
     5-build:
       run: mise run build
-    6-smoke:
-      run: mise run test:smoke
 
 commit-msg:
   commands:
